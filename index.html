@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pixel Math Quest</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            margin: 0;
+            padding: 10px;
+            background-color: #0b0c10;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 5 / 6;
+            max-height: 75vh;
+            border: 3px solid #66fcf1;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(102, 252, 241, 0.3);
+            background-color: #1f2833;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 7px;
+            touch-action: none;
+        }
+
+        /* Painel de Informações Superior */
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(11, 12, 16, 0.85);
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #45a29e;
+            font-size: clamp(14px, 3.5vw, 18px);
+            font-weight: bold;
+            z-index: 5;
+        }
+
+        .hud-item {
+            pointer-events: none;
+        }
+
+        .hud-item span {
+            color: #66fcf1;
+        }
+
+        #sound-btn {
+            background: transparent;
+            border: 1px solid #45a29e;
+            color: #66fcf1;
+            padding: 4px 8px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        #sound-btn:hover {
+            background: rgba(102, 252, 241, 0.2);
+            transform: none;
+        }
+
+        /* Telas de Menu e Fim de Jogo */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(11, 12, 16, 0.94);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border-radius: 7px;
+            padding: 20px;
+            z-index: 10;
+        }
+
+        h1 {
+            color: #66fcf1;
+            margin: 0 0 12px 0;
+            font-size: clamp(24px, 6vw, 32px);
+        }
+
+        p {
+            color: #c5c6c7;
+            font-size: clamp(14px, 3.5vw, 16px);
+            line-height: 1.4;
+            margin: 0 0 20px 0;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button.action-btn {
+            background-color: #45a29e;
+            color: #0b0c10;
+            border: none;
+            padding: 12px 22px;
+            font-size: clamp(16px, 4vw, 18px);
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        button.action-btn:hover {
+            background-color: #66fcf1;
+            transform: scale(1.05);
+        }
+
+        /* Controles para Celular */
+        #mobile-controls {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            gap: 15px;
+            margin-top: 12px;
+        }
+
+        .touch-btn {
+            flex: 1;
+            background-color: #1f2833;
+            color: #66fcf1;
+            border: 2px solid #45a29e;
+            border-radius: 10px;
+            padding: 14px 0;
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(102, 252, 241, 0.15);
+        }
+
+        .touch-btn:active {
+            background-color: #45a29e;
+            color: #0b0c10;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <div id="game-container">
+            <!-- Placar no topo -->
+            <div id="hud" class="hidden">
+                <div class="hud-item">Meta: <span id="target-display">0</span></div>
+                <div class="hud-item">Pontos: <span id="score-display">0</span></div>
+                <div class="hud-item">Tempo: <span id="time-display">0</span>s</div>
+                <button id="sound-btn" onclick="toggleSound()" title="Ativar/Desativar Som">🔊</button>
+            </div>
+
+            <!-- Tela Inicial -->
+            <div id="start-screen" class="overlay">
+                <h1>👾 Pixel Math Quest</h1>
+                <p>
+                    <strong>Computador:</strong> Setas (⬅️ ➡️) ou teclas <strong>A / D</strong>.<br>
+                    <strong>Celular:</strong> Arraste o dedo na tela ou use os botões abaixo.<br><br>
+                    Pegue os números <strong style="color: #4ade80;">verdes (+)</strong> para somar pontos até bater a meta.<br>
+                    Desvie dos números <strong style="color: #f87171;">vermelhos (-)</strong> para não perder pontos!
+                </p>
+                <p><strong>Escolha o tempo de desafio:</strong></p>
+                <div class="btn-group">
+                    <button class="action-btn" onclick="startGame(10)">10s</button>
+                    <button class="action-btn" onclick="startGame(20)">20s</button>
+                    <button class="action-btn" onclick="startGame(30)">30s</button>
+                </div>
+            </div>
+
+            <!-- Tela de Fim de Jogo -->
+            <div id="end-screen" class="overlay hidden">
+                <h1 id="end-title">Fim de Jogo!</h1>
+                <p id="end-message"></p>
+                <button class="action-btn" onclick="showMenu()">Jogar Novamente</button>
+            </div>
+
+            <!-- Área do Jogo -->
+            <canvas id="gameCanvas" width="500" height="600"></canvas>
+        </div>
+
+        <!-- Botões de Controle Touch -->
+        <div id="mobile-controls" class="hidden">
+            <div class="touch-btn" id="btn-left">⬅️</div>
+            <div class="touch-btn" id="btn-right">➡️</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Elementos da Interface
+        const startScreen = document.getElementById('start-screen');
+        const endScreen = document.getElementById('end-screen');
+        const hud = document.getElementById('hud');
+        const mobileControls = document.getElementById('mobile-controls');
+        const targetDisplay = document.getElementById('target-display');
+        const scoreDisplay = document.getElementById('score-display');
+        const timeDisplay = document.getElementById('time-display');
+        const endTitle = document.getElementById('end-title');
+        const endMessage = document.getElementById('end-message');
+        const soundBtn = document.getElementById('sound-btn');
+
+        // Sistema de Áudio (Web Audio API)
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        function playTone(freq, type, duration, startTime = 0, vol = 0.15) {
+            if (!soundEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime + startTime);
+
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime + startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + startTime + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(audioCtx.currentTime + startTime);
+            osc.stop(audioCtx.currentTime + startTime + duration);
+        }
+
+        function playPositiveSound() {
+            playTone(523.25, 'sine', 0.12, 0, 0.15);
+            playTone(783.99, 'sine', 0.18, 0.06, 0.15);
+        }
+
+        function playNegativeSound() {
+            playTone(220, 'sawtooth', 0.15, 0, 0.15);
+            playTone(146.83, 'sawtooth', 0.25, 0.08, 0.15);
+        }
+
+        function playWinSound() {
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((n, idx) => playTone(n, 'triangle', 0.2, idx * 0.1, 0.18));
+        }
+
+        function playLoseSound() {
+            const notes = [392.00, 349.23, 329.63, 261.63];
+            notes.forEach((n, idx) => playTone(n, 'sawtooth', 0.25, idx * 0.12, 0.14));
+        }
+
+        function playTickSound() {
+            playTone(880, 'sine', 0.06, 0, 0.08);
+        }
+
+        // Variáveis do Jogo
+        let gameRunning = false;
+        let score = 0;
+        let targetScore = 0;
+        let timeLeft = 0;
+        let timerInterval;
+        let spawnInterval;
+        let animationFrameId;
+
+        // Configuração da Nave
+        const ship = {
+            x: canvas.width / 2 - 25,
+            y: canvas.height - 70,
+            width: 50,
+            height: 40,
+            speed: 7,
+            dx: 0
+        };
+
+        let fallingNumbers = [];
+
+        // Controles do Teclado (Computador)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                ship.dx = -ship.speed;
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                ship.dx = ship.speed;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (
+                e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' ||
+                e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D'
+            ) {
+                ship.dx = 0;
+            }
+        });
+
+        // Controles Touch nos Botões (Celular)
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+
+        btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); ship.dx = -ship.speed; });
+        btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); if (ship.dx < 0) ship.dx = 0; });
+        btnLeft.addEventListener('mousedown', () => { ship.dx = -ship.speed; });
+        btnLeft.addEventListener('mouseup', () => { if (ship.dx < 0) ship.dx = 0; });
+
+        btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); ship.dx = ship.speed; });
+        btnRight.addEventListener('touchend', (e) => { e.preventDefault(); if (ship.dx > 0) ship.dx = 0; });
+        btnRight.addEventListener('mousedown', () => { ship.dx = ship.speed; });
+        btnRight.addEventListener('mouseup', () => { if (ship.dx > 0) ship.dx = 0; });
+
+        // Arrastar o dedo diretamente no Canvas (Celular)
+        let isDragging = false;
+
+        function moveShipToTouch(clientX) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const canvasX = (clientX - rect.left) * scaleX;
+            ship.x = canvasX - ship.width / 2;
+            if (ship.x < 0) ship.x = 0;
+            if (ship.x + ship.width > canvas.width) ship.x = canvas.width - ship.width;
+        }
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (!gameRunning) return;
+            isDragging = true;
+            moveShipToTouch(e.touches[0].clientX);
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!gameRunning || !isDragging) return;
+            e.preventDefault();
+            moveShipToTouch(e.touches[0].clientX);
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+
+        // Iniciar o Jogo
+        function startGame(seconds) {
+            initAudio();
+            playTone(440, 'sine', 0.1, 0, 0.15);
+            playTone(660, 'sine', 0.15, 0.08, 0.15);
+
+            targetScore = (Math.floor(Math.random() * 21) + 10) * 10;
+            score = 0;
+            timeLeft = seconds;
+            fallingNumbers = [];
+            ship.x = canvas.width / 2 - ship.width / 2;
+            ship.dx = 0;
+
+            targetDisplay.textContent = targetScore;
+            scoreDisplay.textContent = score;
+            timeDisplay.textContent = timeLeft;
+
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            mobileControls.classList.remove('hidden');
+
+            gameRunning = true;
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timeDisplay.textContent = timeLeft;
+                if (timeLeft <= 3 && timeLeft > 0) {
+                    playTickSound();
+                }
+                if (timeLeft <= 0) {
+                    endGame(false);
+                }
+            }, 1000);
+
+            clearInterval(spawnInterval);
+            spawnInterval = setInterval(spawnNumber, 600);
+
+            cancelAnimationFrame(animationFrameId);
+            update();
+        }
+
+        // Voltar ao menu
+        function showMenu() {
+            endScreen.classList.add('hidden');
+            hud.classList.add('hidden');
+            mobileControls.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+        }
+
+        // Criar um número caindo
+        function spawnNumber() {
+            if (!gameRunning) return;
+
+            const isPositive = Math.random() < 0.7;
+            let value;
+
+            if (isPositive) {
+                value = Math.floor(Math.random() * 31) + 5;
+            } else {
+                value = -(Math.floor(Math.random() * 21) + 5);
+            }
+
+            const radius = 22;
+            const x = Math.random() * (canvas.width - radius * 2) + radius;
+            const speed = Math.random() * 2.5 + 2.5;
+
+            fallingNumbers.push({
+                x: x,
+                y: -radius,
+                radius: radius,
+                value: value,
+                speed: speed
+            });
+        }
+
+        // Desenhar a Nave
+        function drawShip() {
+            ctx.fillStyle = '#66fcf1';
+            ctx.beginPath();
+            ctx.moveTo(ship.x + ship.width / 2, ship.y);
+            ctx.lineTo(ship.x + ship.width, ship.y + ship.height);
+            ctx.lineTo(ship.x + ship.width / 2, ship.y + ship.height - 10);
+            ctx.lineTo(ship.x, ship.y + ship.height);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Desenhar os Números
+        function drawNumbers() {
+            fallingNumbers.forEach(num => {
+                ctx.beginPath();
+                ctx.arc(num.x, num.y, num.radius, 0, Math.PI * 2);
+                ctx.fillStyle = num.value > 0 ? '#15803d' : '#b91c1c';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = num.value > 0 ? '#4ade80' : '#f87171';
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px Segoe UI, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const label = num.value > 0 ? `+${num.value}` : `${num.value}`;
+                ctx.fillText(label, num.x, num.y);
+            });
+        }
+
+        // Atualizar posições e verificar colisões
+        function update() {
+            if (!gameRunning) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ship.x += ship.dx;
+            if (ship.x < 0) ship.x = 0;
+            if (ship.x + ship.width > canvas.width) ship.x = canvas.width - ship.width;
+
+            for (let i = fallingNumbers.length - 1; i >= 0; i--) {
+                const num = fallingNumbers[i];
+                num.y += num.speed;
+
+                const closestX = Math.max(ship.x, Math.min(num.x, ship.x + ship.width));
+                const closestY = Math.max(ship.y, Math.min(num.y, ship.y + ship.height));
+                const distX = num.x - closestX;
+                const distY = num.y - closestY;
+                const distance = Math.sqrt(distX * distX + distY * distY);
+
+                if (distance < num.radius) {
+                    if (num.value > 0) {
+                        playPositiveSound();
+                    } else {
+                        playNegativeSound();
+                    }
+
+                    score += num.value;
+                    if (score < 0) score = 0;
+                    scoreDisplay.textContent = score;
+                    fallingNumbers.splice(i, 1);
+
+                    if (score >= targetScore) {
+                        endGame(true);
+                        return;
+                    }
+                    continue;
+                }
+
+                if (num.y - num.radius > canvas.height) {
+                    fallingNumbers.splice(i, 1);
+                }
+            }
+
+            drawShip();
+            drawNumbers();
+
+            animationFrameId = requestAnimationFrame(update);
+        }
+
+        // Finalizar o jogo
+        function endGame(won) {
+            gameRunning = false;
+            clearInterval(timerInterval);
+            clearInterval(spawnInterval);
+            cancelAnimationFrame(animationFrameId);
+
+            hud.classList.add('hidden');
+            mobileControls.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+
+            if (won) {
+                playWinSound();
+                endTitle.textContent = '🎉 Vitória!';
+                endTitle.style.color = '#4ade80';
+                endMessage.textContent = `Você atingiu ${score} pontos e bateu a meta de ${targetScore} com ${timeLeft}s sobrando!`;
+            } else {
+                playLoseSound();
+                endTitle.textContent = '⏰ Tempo Esgotado!';
+                endTitle.style.color = '#f87171';
+                endMessage.textContent = `Você fez ${score} pontos, mas a meta era ${targetScore}. Tente novamente!`;
+            }
+        }
+    </script>
+</body>
+</html>
